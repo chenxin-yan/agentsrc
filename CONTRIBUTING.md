@@ -19,11 +19,18 @@ Before submitting a change, run:
 
 ```bash
 bun run format:check
-bun test
+bun run test
 bun run lint
 bun run typecheck
 bun run build
 ```
+
+The full suite needs Git, Node.js 24 or later, npm, `zip` and `unzip` on your PATH. Use
+`bun run test` to run tests in a disposable copy. Pass filters after the command, for example
+`bun run test test/e2e/mcp-add-prompt.test.ts`. Direct `bun test` stops before loading tests.
+
+The runner creates a temporary checkout, home and scratch directory on every platform. Keep test
+writes inside those directories. The runner removes them when the suite finishes.
 
 Run `bun run dev skills list -i` to work on the interactive lists.
 
