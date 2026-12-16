@@ -78,7 +78,7 @@ export interface SkillRow {
  */
 export async function installSkills(
   workspace: Workspace,
-  options: { force: boolean }
+  options: { force: boolean; checkUpdates?: boolean }
 ): Promise<Set<string> | undefined> {
   return await withSkillInstalls(workspace, (install) => install(workspace, options));
 }
@@ -97,7 +97,13 @@ export async function withSkillInstalls<T>(
   const checks: SkillCheck[] = [];
 
   const result = await withLocalState(shared, () =>
-    run((workspace, { force }) => runInstall(workspace, { force, refresh: new Set(), checks }))
+    run((workspace, { force, checkUpdates = true }) =>
+      runInstall(workspace, {
+        force,
+        refresh: new Set(),
+        checks: checkUpdates ? checks : undefined,
+      })
+    )
   );
 
   if (checks.length > 0) {
@@ -520,6 +526,10 @@ function getSkippedSkills(workspace: Workspace, options: InstallOptions) {
   return new Set(names.filter((name) => !options.refresh.has(name)));
 }
 
+function isCurrentInstall(plan: SkillPlan, options: InstallOptions) {
+  return plan.problems.length === 0 && options.operation !== "update" && !options.change;
+}
+
 async function runInstall(workspace: Workspace, options: InstallOptions) {
   const { flags } = workspace;
   Ui.trackChanges(flags.dryRun);
@@ -588,7 +598,9 @@ async function runInstall(workspace: Workspace, options: InstallOptions) {
       return;
     }
 
-    const { prepared, change } = await prepareInstall(workspace, plan, options, cache, skipped);
+    const { prepared, change } = isCurrentInstall(plan, options)
+      ? { prepared: [], change: undefined }
+      : await prepareInstall(workspace, plan, options, cache, skipped);
 
     if (flags.dryRun) {
       const changed = prepared.filter((item) => !isUpToDate(item));
