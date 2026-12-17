@@ -1,5 +1,5 @@
-import { defineCommand } from "@crustjs/core";
-import type { FlagsDef } from "@crustjs/core";
+import { defineArg, defineCommand } from "crustjs";
+import type { FlagsDef } from "crustjs";
 
 import {
   CommonFlagDefs,
@@ -59,7 +59,13 @@ export function toAddRequest(
   };
 }
 
-export function createAddCommand(tail: Array<string> | undefined) {
+export const ServerCommandArg = defineArg("command", {
+  type: "string",
+  variadic: "afterDoubleDash",
+  description: "Local executable and its arguments",
+});
+
+export function createAddCommand(hasSeparator: boolean) {
   return defineCommand(
     "add",
     {
@@ -93,6 +99,7 @@ export function createAddCommand(tail: Array<string> | undefined) {
           name: "spec",
           type: "string",
         })
+        .args(ServerCommandArg)
         .flags({
           ...CommonFlagDefs,
           ...MutationFlagDefs,
@@ -100,9 +107,13 @@ export function createAddCommand(tail: Array<string> | undefined) {
           ...ForceFlagDef,
           ...AddServerFlagDefs,
         })
-        .action(async ({ args, flags, rawArgs, signal }) => {
+        .action(async ({ args, flags, signal }) => {
           startMutation(flags);
-          const { spec, command: commandArgs } = resolveAddInput(args.spec ?? "", rawArgs, tail);
+          const { spec, command: commandArgs } = resolveAddInput(
+            args.spec,
+            args.command,
+            hasSeparator
+          );
           const request = toAddRequest(spec, commandArgs ?? [], flags);
 
           const server = await completeAddRequest(request, {
@@ -124,16 +135,17 @@ export function createAddCommand(tail: Array<string> | undefined) {
 }
 
 export function resolveAddInput(
-  spec: string,
-  rawArgs: Array<string>,
-  tail: Array<string> | undefined
+  spec: string | undefined,
+  command: Array<string>,
+  hasSeparator: boolean
 ) {
-  if (tail === undefined || (rawArgs.length === 0 && hasServerSourcePrefix(spec))) {
-    return { spec, command: undefined };
+  // A single explicit URL or npm: source can go on either side of `--`.
+  const source = spec ?? command[0] ?? "";
+  const singleSource = spec === undefined ? command.length === 1 : command.length === 0;
+
+  if (!hasSeparator || (singleSource && hasServerSourcePrefix(source))) {
+    return { spec: source, command: undefined };
   }
 
-  // Crust consumes the first token after -- as the spec when no positional comes before --.
-  const name = rawArgs.length === tail.length ? spec : "";
-
-  return { spec: name, command: tail };
+  return { spec: spec ?? "", command };
 }

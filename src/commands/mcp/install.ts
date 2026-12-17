@@ -1,4 +1,4 @@
-import { defineCommand } from "@crustjs/core";
+import { defineCommand } from "crustjs";
 
 import {
   CommonFlagDefs,
@@ -11,13 +11,18 @@ import {
   preflightServers,
   pruneLocalLayer,
 } from "#commands/flags.ts";
-import { AddServerFlagDefs, resolveAddInput, toAddRequest } from "#commands/mcp/add.ts";
+import {
+  AddServerFlagDefs,
+  resolveAddInput,
+  ServerCommandArg,
+  toAddRequest,
+} from "#commands/mcp/add.ts";
 import { UsageError } from "#errors.ts";
 import { addServer, installServers } from "#mcp/index.ts";
 import { parseAddRequest } from "#mcp/spec.ts";
 import { withLocalState } from "#workspace.ts";
 
-export function createInstallCommand(tail: Array<string> | undefined) {
+export function createInstallCommand(hasSeparator: boolean) {
   return defineCommand(
     "install",
     {
@@ -27,6 +32,7 @@ export function createInstallCommand(tail: Array<string> | undefined) {
     (command) =>
       command
         .args({ description: "A server to add first", name: "spec", type: "string" })
+        .args(ServerCommandArg)
         .flags({
           ...CommonFlagDefs,
           ...MutationFlagDefs,
@@ -34,11 +40,11 @@ export function createInstallCommand(tail: Array<string> | undefined) {
           ...InstallFlagDefs,
           ...AddServerFlagDefs,
         })
-        .action(async ({ args, flags, rawArgs }) => {
+        .action(async ({ args, flags }) => {
           startMutation(flags);
           const force = flags.force ?? false;
 
-          if (args.spec === undefined && tail === undefined) {
+          if (args.spec === undefined && !hasSeparator) {
             if (
               flags.name !== undefined ||
               flags.env?.length ||
@@ -76,7 +82,11 @@ export function createInstallCommand(tail: Array<string> | undefined) {
             throw new UsageError("--frozen-lockfile cannot be used when adding an MCP server.");
           }
 
-          const { spec, command: executable } = resolveAddInput(args.spec ?? "", rawArgs, tail);
+          const { spec, command: executable } = resolveAddInput(
+            args.spec,
+            args.command,
+            hasSeparator
+          );
 
           if (executable !== undefined && !executable[0]?.trim()) {
             throw new UsageError("Pass an executable after `--`.");

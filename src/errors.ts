@@ -3,6 +3,7 @@
 /** Invalid usage or an invalid manifest. The CLI exits with code 2. */
 export class UsageError extends Error {
   override name = "UsageError";
+  readonly exitCode = 2;
 }
 
 /** A valid request that could not be completed. The CLI exits with code 1. */
