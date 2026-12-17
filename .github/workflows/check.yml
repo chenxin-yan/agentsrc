@@ -52,10 +52,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-      - uses: jdx/mise-action@v5.2.8
+      - uses: jdx/mise-action@v5.6.2
         with:
           install_args: --locked bun
       - name: Record the CI toolchain
@@ -70,6 +70,9 @@ jobs:
           key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ env.CI_TOOLCHAIN }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-${{ env.CI_TOOLCHAIN }}-
       - run: bun install --frozen-lockfile
+      - name: Preview release notes
+        if: github.event_name == 'pull_request'
+        run: bun run changepress ci >> "$GITHUB_STEP_SUMMARY"
       - run: bun run check --continue-on-error
       - run: bun run turbo run test -- --timeout 15000
       - run: bun run turbo run build
@@ -120,10 +123,17 @@ jobs:
             extension: .exe
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+        with:
+          # Turbo cannot traverse skill links into node_modules on Windows.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.agents/skills/
+            !/.claude/skills/
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
-      - uses: jdx/mise-action@v5.2.8
+      - uses: jdx/mise-action@v5.6.2
         with:
           install_args: --locked bun
       - name: Record the CI toolchain
